@@ -49,6 +49,8 @@ class RendererAndParticlesTest {
             Sprites.WORKER_IDLE_1,
             Sprites.WORKER_COFFEE_0,
             Sprites.WORKER_COFFEE_1,
+            Sprites.WORKER_WATER_0,
+            Sprites.WORKER_WATER_1,
             Sprites.WORKER_WATCH_CHECK,
             Sprites.WORKER_SIT_0,
             Sprites.WORKER_SIT_1,

@@ -109,6 +109,24 @@ class ParticleSystem : AmbientFxEmitter {
         }
     }
 
+    override fun emitDroplet(x: Float, y: Float, count: Int) {
+        for (i in 0 until count) {
+            val life = nextFloat(0.40f, 0.65f)
+            activeParticles.add(
+                Particle(
+                    x = x + nextFloat(-2f, 2f),
+                    y = y + nextFloat(-1f, 1f),
+                    vx = nextFloat(-10f, 10f),
+                    vy = nextFloat(-22f, -10f),
+                    gravity = 55f,
+                    life = life,
+                    maxLife = life,
+                    colorIndex = if (i % 2 == 0) Palettes.ACCENT_WATER_HI else Palettes.ACCENT_WATER
+                )
+            )
+        }
+    }
+
     fun update(scene: SceneState, dtSeconds: Float, suppressDefaultCoffeeSteam: Boolean = false) {
         val dt = dtSeconds.coerceIn(0f, 0.25f)
 

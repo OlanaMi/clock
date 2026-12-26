@@ -10,6 +10,9 @@ import android.os.SystemClock
 import android.view.View
 import com.workerclock.core.Choreographer
 import com.workerclock.core.ClockConfig
+import com.workerclock.core.ReminderCadence
+import com.workerclock.core.ReminderController
+import com.workerclock.core.ReminderType
 import com.workerclock.core.WallClockTime
 import com.workerclock.core.WorkshopLayout
 import com.workerclock.render.Palette
@@ -27,6 +30,7 @@ class ClockView(context: Context) : View(context) {
     private var config: ClockConfig = ClockConfig()
     private var choreographer: Choreographer = Choreographer(config)
     private val renderer: WorkshopRenderer = WorkshopRenderer()
+    private val reminderController = ReminderController()
 
     private val virtualBitmap: Bitmap = Bitmap.createBitmap(
         WorkshopLayout.VIRTUAL_WIDTH,
@@ -51,6 +55,18 @@ class ClockView(context: Context) : View(context) {
         }
 
     var oledShiftEnabled: Boolean = true
+
+    var reminderCadence: ReminderCadence
+        get() = reminderController.cadence
+        set(value) {
+            reminderController.cadence = value
+            invalidate()
+        }
+
+    var onReminderTriggered: ((ReminderType) -> Unit)? = null
+
+    val hasActiveReminder: Boolean
+        get() = reminderController.activeReminder != null
 
     /** Debug / preview time multiplier (1 = real-time, 10 = 10x, etc.). */
     var timeScale: Int = 1
@@ -82,11 +98,27 @@ class ClockView(context: Context) : View(context) {
         if (newConfig == config) return
         config = newConfig
         choreographer = Choreographer(config)
+        reminderController.resetTransient()
         renderer.resetPresentationState()
         invalidate()
     }
 
     fun getConfig(): ClockConfig = config
+
+    fun triggerReminderPreview(type: ReminderType) {
+        val triggered = reminderController.triggerPreview(type, SystemClock.elapsedRealtime())
+        onReminderTriggered?.invoke(triggered)
+        invalidate()
+    }
+
+    fun dismissActiveReminder(): Boolean {
+        val consumed = reminderController.dismiss()
+        if (consumed) {
+            renderer.emitReminderDismissFx()
+            invalidate()
+        }
+        return consumed
+    }
 
     /** Jumps the preview clock to a specific wall-clock time (e.g., 23:59:50) for testing rollovers. */
     fun jumpToWallTime(hour24: Int, minute: Int, second: Int) {
@@ -97,6 +129,7 @@ class ClockView(context: Context) : View(context) {
         calendar.set(Calendar.MILLISECOND, 0)
         virtualAnchorEpochMs = calendar.timeInMillis
         realAnchorMs = SystemClock.elapsedRealtime()
+        reminderController.resetTransient()
         renderer.resetPresentationState()
         invalidate()
     }
@@ -106,6 +139,7 @@ class ClockView(context: Context) : View(context) {
         timeScale = 1
         virtualAnchorEpochMs = System.currentTimeMillis()
         realAnchorMs = SystemClock.elapsedRealtime()
+        reminderController.resetTransient()
         renderer.resetPresentationState()
         invalidate()
     }
@@ -139,8 +173,14 @@ class ClockView(context: Context) : View(context) {
         lastFrameRealtimeMs = nowReal
 
         val wallTime = currentWallClockTime(nowReal)
+        val triggered = reminderController.update(wallTime, nowReal)
+        if (triggered != null) {
+            onReminderTriggered?.invoke(triggered)
+        }
+        val activeReminderType = reminderController.activeReminder?.type
+
         val scene = choreographer.evaluate(wallTime)
-        renderer.render(scene, palette, dtSec)
+        renderer.render(scene, palette, dtSec, activeReminderType)
 
         // Upload integer pixel buffer into reusable 320x180 Bitmap (zero allocations)
         virtualBitmap.setPixels(
@@ -186,6 +226,7 @@ class ClockView(context: Context) : View(context) {
         // Adaptive frame rate: 24 FPS while active/ambient/particles, 12 FPS while quiet idle
         if (running) {
             val active = scene.isTransitionActive ||
+                activeReminderType != null ||
                 renderer.particles.particleCount > 0 ||
                 renderer.ambient.activeEvents.isNotEmpty() ||
                 timeScale > 1

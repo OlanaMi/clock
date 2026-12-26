@@ -35,6 +35,12 @@ object Palettes {
     const val WORKER_BOOTS = 17
     const val FLOOR_BASE = 18
     const val PROP_WOOD = 19
+    const val ACCENT_WATER = 20
+    const val ACCENT_MOVE = 21
+    const val ACCENT_WATER_DIM = 22
+    const val ACCENT_MOVE_DIM = 23
+    const val ACCENT_WATER_HI = 24
+    const val ACCENT_MOVE_HI = 25
 
     private fun rgb(hex: Int): Int = (0xFF shl 24) or (hex and 0xFFFFFF)
 
@@ -61,7 +67,13 @@ object Palettes {
             rgb(0xE86A17),      // 16: high-vis safety jacket
             rgb(0x3A2E2B),      // 17: heavy work boots / toolbelt
             rgb(0x1D2230),      // 18: concrete floor
-            rgb(0x8C5A34)       // 19: wood bench / tabby stripes / mug
+            rgb(0x8C5A34),      // 19: wood bench / tabby stripes / mug
+            rgb(0x4FA8C8),      // 20: reminder water accent (muted steel-teal)
+            rgb(0x68B878),      // 21: reminder move accent (workshop sage)
+            rgb(0x1B4354),      // 22: reminder water dim
+            rgb(0x22462B),      // 23: reminder move dim
+            rgb(0xA6DFF0),      // 24: reminder water highlight
+            rgb(0xB2E6BC)       // 25: reminder move highlight
         )
     )
 
@@ -88,7 +100,13 @@ object Palettes {
             rgb(0x8A4315),
             rgb(0x2B190C),
             rgb(0x120B05),
-            rgb(0x4D2F16)
+            rgb(0x4D2F16),
+            rgb(0xE8A348),
+            rgb(0xD97724),
+            rgb(0x4A2B0A),
+            rgb(0x3B1E08),
+            rgb(0xFFD089),
+            rgb(0xF5B572)
         )
     )
 
@@ -115,7 +133,13 @@ object Palettes {
             rgb(0x801D1D),
             rgb(0x260A0A),
             rgb(0x120505),
-            rgb(0x471515)
+            rgb(0x471515),
+            rgb(0xE86A6A),
+            rgb(0xD9483B),
+            rgb(0x471212),
+            rgb(0x3D100C),
+            rgb(0xFFA5A5),
+            rgb(0xFF948A)
         )
     )
 
@@ -142,7 +166,13 @@ object Palettes {
             rgb(0x338A50),
             rgb(0x12331E),
             rgb(0x0C1F12),
-            rgb(0x236138)
+            rgb(0x236138),
+            rgb(0x5CE6C6),
+            rgb(0x8CF564),
+            rgb(0x104237),
+            rgb(0x1C4212),
+            rgb(0xC2FFF0),
+            rgb(0xD9FFC2)
         )
     )
 

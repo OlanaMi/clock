@@ -38,7 +38,9 @@ object Sprites {
         'c' to Palettes.STEEL_MID,
         'l' to Palettes.STEEL_LIGHT,
         'g' to Palettes.BAR_CORE,
-        'e' to Palettes.BAR_EDGE
+        'e' to Palettes.BAR_EDGE,
+        'u' to Palettes.ACCENT_WATER,
+        'U' to Palettes.ACCENT_WATER_HI
     )
 
     // =========================================================================
@@ -130,6 +132,55 @@ object Sprites {
             "....kssksmk.",
             "..kkvvvvsk..",
             ".kovvyyvk...",
+            ".ksovvvok...",
+            "..kkbylbkk..",
+            "...koooook..",
+            "...kookook..",
+            "...kookook..",
+            "...kookook..",
+            "...kbbkbbk..",
+            "..kbbbkbbbk.",
+            "..kkkkkkkkk."
+        ),
+        LEGEND
+    )
+
+    // Water reminder skit: technician holding & sipping from glowing water canteen (12x18)
+    val WORKER_WATER_0 = PixelSprite.fromAscii(
+        listOf(
+            "...kkkkk....",
+            "..kyyyywk...",
+            "..kyyyyykk..",
+            "..kkkkkkkkk.",
+            "...kssssk...",
+            "...ksskwk...",
+            "....kssk.kk.",
+            "..kkvvvvkwk.",
+            ".kovvyyvkUuk",
+            ".ksovvvvsuuk",
+            "..kkbylbkUuk",
+            "...koooookk.",
+            "...kookook..",
+            "...kookook..",
+            "...kookook..",
+            "...kbbkbbk..",
+            "..kbbbkbbbk.",
+            "..kkkkkkkkk."
+        ),
+        LEGEND
+    )
+
+    val WORKER_WATER_1 = PixelSprite.fromAscii(
+        listOf(
+            "...kkkkk....",
+            "..kyyyywk...",
+            "..kyyyyykk..",
+            "..kkkkkkkkk.",
+            "...ksssskk..",
+            "...ksskwUuk.",
+            "....kssksuuk",
+            "..kkvvvvsuk.",
+            ".kovvyyvkk..",
             ".ksovvvok...",
             "..kkbylbkk..",
             "...koooook..",

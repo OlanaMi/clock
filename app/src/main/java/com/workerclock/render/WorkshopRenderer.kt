@@ -3,6 +3,7 @@ package com.workerclock.render
 import com.workerclock.core.BarOrientation
 import com.workerclock.core.Facing
 import com.workerclock.core.PixelRect
+import com.workerclock.core.ReminderType
 import com.workerclock.core.SceneState
 import com.workerclock.core.SlotVisualState
 import com.workerclock.core.WorkerAction
@@ -10,8 +11,10 @@ import com.workerclock.core.WorkerSnapshot
 import com.workerclock.core.WorkshopLayout
 import com.workerclock.render.ambient.AmbientDirector
 import com.workerclock.render.ambient.RenderLayer
+import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Crisp 320x180 pixel-art renderer.
@@ -26,13 +29,34 @@ class WorkshopRenderer(
     val particles: ParticleSystem = ParticleSystem(),
     val ambient: AmbientDirector = AmbientDirector.createDefault()
 ) {
+    private var beaconPhaseSec: Float = 0f
+
     fun resetPresentationState() {
         particles.reset()
         ambient.hardReset()
+        beaconPhaseSec = 0f
     }
 
-    fun render(scene: SceneState, palette: Palette, dtSeconds: Float) {
-        ambient.update(scene, dtSeconds, particles)
+    /** Short celebratory spark burst from the two overhead beacons when a reminder is dismissed. */
+    fun emitReminderDismissFx() {
+        particles.emitSpark(LEFT_BEACON_X.toFloat(), 10f, count = 8)
+        particles.emitSpark(RIGHT_BEACON_X.toFloat(), 10f, count = 8)
+    }
+
+    fun render(
+        scene: SceneState,
+        palette: Palette,
+        dtSeconds: Float,
+        activeReminder: ReminderType? = null
+    ) {
+        val dt = dtSeconds.coerceIn(0f, 0.25f)
+        if (activeReminder != null) {
+            beaconPhaseSec += dt
+        } else {
+            beaconPhaseSec = 0f
+        }
+
+        ambient.update(scene, dtSeconds, particles, activeReminder)
         particles.update(
             scene,
             dtSeconds,
@@ -41,6 +65,7 @@ class WorkshopRenderer(
 
         drawBackground(palette, scene.layout)
         drawCatwalksAndLadders(palette, scene.layout)
+        drawReminderBeacons(palette, activeReminder)
         ambient.render(buffer, palette, RenderLayer.BEHIND_DIGITS)
         drawGroundProps(palette, scene)
         drawDigitsAndColons(palette, scene)
@@ -49,6 +74,77 @@ class WorkshopRenderer(
         ambient.render(buffer, palette, RenderLayer.WORKER_OVERRIDE)
         ambient.render(buffer, palette, RenderLayer.FOREGROUND)
         particles.render(buffer, palette)
+    }
+
+    private fun drawReminderBeacons(palette: Palette, activeReminder: ReminderType?) {
+        val altA = if (activeReminder != null) 0.5f + 0.5f * sin(beaconPhaseSec * 5.2f) else 0f
+        val altB = if (activeReminder != null) 0.5f + 0.5f * sin(beaconPhaseSec * 5.2f + PI.toFloat()) else 0f
+        drawSingleBeacon(LEFT_BEACON_X, palette, activeReminder, altA)
+        drawSingleBeacon(RIGHT_BEACON_X, palette, activeReminder, altB)
+    }
+
+    private fun drawSingleBeacon(
+        cx: Int,
+        palette: Palette,
+        activeReminder: ReminderType?,
+        brightness: Float
+    ) {
+        val dark = palette.colorAt(Palettes.STEEL_DARK)
+        val mid = palette.colorAt(Palettes.STEEL_MID)
+        val outline = palette.colorAt(Palettes.WORKER_OUTLINE)
+        val wallBg = palette.colorAt(Palettes.BG_WALL)
+
+        // Mounting bracket under the top girder
+        buffer.fillRect(cx - 4, 5, 8, 2, mid)
+        buffer.fillRect(cx - 5, 6, 10, 1, dark)
+
+        val (dimSlot, mainSlot, hiSlot) = when (activeReminder) {
+            ReminderType.WATER -> Triple(Palettes.ACCENT_WATER_DIM, Palettes.ACCENT_WATER, Palettes.ACCENT_WATER_HI)
+            ReminderType.MOVE -> Triple(Palettes.ACCENT_MOVE_DIM, Palettes.ACCENT_MOVE, Palettes.ACCENT_MOVE_HI)
+            null -> Triple(Palettes.SOCKET_BORDER, Palettes.SOCKET_BORDER, Palettes.SOCKET_BORDER)
+        }
+
+        val domeColor = if (activeReminder != null && brightness > 0.05f) {
+            mixRgb(palette.colorAt(dimSlot), palette.colorAt(mainSlot), brightness)
+        } else {
+            palette.colorAt(Palettes.SOCKET_BORDER)
+        }
+        val hiColor = if (activeReminder != null && brightness > 0.55f) {
+            palette.colorAt(hiSlot)
+        } else {
+            domeColor
+        }
+
+        buffer.fillRect(cx - 3, 7, 6, 4, outline)
+        buffer.fillRect(cx - 2, 7, 4, 3, domeColor)
+        buffer.fillRect(cx - 1, 8, 2, 2, hiColor)
+
+        if (activeReminder != null && brightness > 0.65f) {
+            val glint = mixRgb(wallBg, palette.colorAt(mainSlot), 0.55f)
+            val under = mixRgb(wallBg, palette.colorAt(mainSlot), 0.45f)
+            buffer.setPixel(cx - 4, 8, glint)
+            buffer.setPixel(cx + 3, 8, glint)
+            buffer.fillRect(cx - 1, 11, 2, 1, under)
+        }
+    }
+
+    private fun mixRgb(colorA: Int, colorB: Int, t: Float): Int {
+        val k = t.coerceIn(0f, 1f)
+        val rA = (colorA shr 16) and 0xFF
+        val gA = (colorA shr 8) and 0xFF
+        val bA = colorA and 0xFF
+        val rB = (colorB shr 16) and 0xFF
+        val gB = (colorB shr 8) and 0xFF
+        val bB = colorB and 0xFF
+        val r = (rA + (rB - rA) * k).roundToInt()
+        val g = (gA + (gB - gA) * k).roundToInt()
+        val b = (bA + (bB - bA) * k).roundToInt()
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    companion object {
+        const val LEFT_BEACON_X = 118
+        const val RIGHT_BEACON_X = 202
     }
 
     private fun drawBackground(palette: Palette, layout: WorkshopLayout) {

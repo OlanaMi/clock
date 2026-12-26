@@ -1,5 +1,6 @@
 package com.workerclock.render.ambient
 
+import com.workerclock.core.ReminderType
 import com.workerclock.core.SceneState
 import com.workerclock.core.SlotId
 import com.workerclock.render.Palette
@@ -92,6 +93,7 @@ interface AmbientFxEmitter {
     fun emitSteam(x: Float, y: Float)
     fun emitFeather(x: Float, y: Float, count: Int = 3)
     fun emitDust(x: Float, y: Float, count: Int = 3)
+    fun emitDroplet(x: Float, y: Float, count: Int = 2) = Unit
 }
 
 /**
@@ -105,7 +107,9 @@ data class AmbientContext(
     val isWorker0IdleAtAnchor: Boolean,
     /** Channels currently occupied by active ambient events. */
     val claimedChannels: Set<AmbientChannel>,
-    val fx: AmbientFxEmitter
+    val fx: AmbientFxEmitter,
+    /** Currently active scheduled/preview reminder, or null when idle. */
+    val activeReminder: ReminderType? = null
 )
 
 /**

@@ -5,6 +5,7 @@ import android.service.dreams.DreamService
 import com.workerclock.core.ClockConfig
 import com.workerclock.core.ClockGranularity
 import com.workerclock.core.HourFormat
+import com.workerclock.core.ReminderCadence
 import com.workerclock.render.Palettes
 
 /**
@@ -26,6 +27,8 @@ class ClockDreamService : DreamService() {
         val showSeconds = prefs.getBoolean(MainActivity.KEY_SHOW_SECONDS, false)
         val paletteId = prefs.getString(MainActivity.KEY_PALETTE, Palettes.WORKSHOP_DAY.id)
             ?: Palettes.WORKSHOP_DAY.id
+        val chimeEnabled = prefs.getBoolean(MainActivity.KEY_CHIME_ENABLED, true)
+        val cadence = ReminderCadence.parse(prefs.getString(MainActivity.KEY_REMINDER_CADENCE, ""))
 
         val view = ClockView(this).apply {
             updateConfig(
@@ -35,6 +38,10 @@ class ClockDreamService : DreamService() {
                 )
             )
             palette = Palettes.byId(paletteId)
+            reminderCadence = cadence
+            onReminderTriggered = {
+                if (chimeEnabled) ReminderChime.play(this@ClockDreamService)
+            }
         }
         clockView = view
         setContentView(view)
