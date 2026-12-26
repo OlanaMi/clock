@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -20,6 +21,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import com.workerclock.core.AutoDimController
 import com.workerclock.core.ClockConfig
 import com.workerclock.core.ClockGranularity
 import com.workerclock.core.HourFormat
@@ -42,6 +44,8 @@ class MainActivity : Activity(), SensorEventListener {
     private var sensorManager: SensorManager? = null
     private var lightSensor: Sensor? = null
     private var autoDimEnabled: Boolean = true
+    private val autoDimController = AutoDimController()
+    private var dimRampScheduled: Boolean = false
     private var paletteIndex: Int = 0
     private var is24Hour: Boolean = true
     private var showSeconds: Boolean = false
@@ -50,6 +54,16 @@ class MainActivity : Activity(), SensorEventListener {
     private val hideControlsRunnable = Runnable {
         controlBar.visibility = View.GONE
         enterFullscreen()
+    }
+    private val dimRampRunnable = object : Runnable {
+        override fun run() {
+            dimRampScheduled = false
+            if (!autoDimEnabled) return
+            autoDimController.step(SystemClock.elapsedRealtime())?.let { applyWindowBrightness(it) }
+            if (!autoDimController.isSettled()) {
+                scheduleDimRamp()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,13 +115,17 @@ class MainActivity : Activity(), SensorEventListener {
         enterFullscreen()
         clockView.startClock()
         if (autoDimEnabled && lightSensor != null) {
+            autoDimController.reset()
             sensorManager?.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_NORMAL)
+        } else {
+            clearWindowBrightness()
         }
     }
 
     override fun onPause() {
         super.onPause()
         clockView.stopClock()
+        stopDimRamp()
         sensorManager?.unregisterListener(this)
         uiHandler.removeCallbacks(hideControlsRunnable)
     }
@@ -120,20 +138,55 @@ class MainActivity : Activity(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         if (!autoDimEnabled || event.sensor.type != Sensor.TYPE_LIGHT) return
         val lux = event.values.firstOrNull() ?: return
-        val targetBrightness = when {
-            lux < 3f -> 0.04f   // Pitch dark bedroom
-            lux < 15f -> 0.14f  // Dim lamp
-            lux < 80f -> 0.35f  // Indoor evening
-            else -> 0.70f       // Daytime desk
+        autoDimController.onLuxSample(lux, SystemClock.elapsedRealtime())?.let {
+            applyWindowBrightness(it)
         }
-        val params = window.attributes
-        if (kotlin.math.abs(params.screenBrightness - targetBrightness) > 0.03f) {
-            params.screenBrightness = targetBrightness
-            window.attributes = params
+        if (!autoDimController.isSettled()) {
+            scheduleDimRamp()
         }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private fun scheduleDimRamp() {
+        if (dimRampScheduled) return
+        dimRampScheduled = true
+        uiHandler.postDelayed(dimRampRunnable, DIM_RAMP_INTERVAL_MS)
+    }
+
+    private fun stopDimRamp() {
+        dimRampScheduled = false
+        uiHandler.removeCallbacks(dimRampRunnable)
+    }
+
+    private fun applyWindowBrightness(brightness: Float) {
+        val params = window.attributes
+        if (params.screenBrightness != brightness) {
+            params.screenBrightness = brightness
+            window.attributes = params
+        }
+    }
+
+    private fun clearWindowBrightness() {
+        val params = window.attributes
+        if (params.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+            params.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = params
+        }
+    }
+
+    private fun setAutoDimEnabled(enabled: Boolean) {
+        autoDimEnabled = enabled
+        savePreferences()
+        stopDimRamp()
+        autoDimController.reset()
+        if (enabled && lightSensor != null) {
+            sensorManager?.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_NORMAL)
+        } else {
+            sensorManager?.unregisterListener(this)
+            clearWindowBrightness()
+        }
+    }
 
     private fun toggleControls() {
         if (controlBar.visibility == View.VISIBLE) {
@@ -201,6 +254,11 @@ class MainActivity : Activity(), SensorEventListener {
             btn.text = next.displayName
             savePreferences()
             clockView.palette = next
+        })
+
+        bar.addView(makeBtn(if (autoDimEnabled) "Dim: ON" else "Dim: OFF") { btn ->
+            setAutoDimEnabled(!autoDimEnabled)
+            btn.text = if (autoDimEnabled) "Dim: ON" else "Dim: OFF"
         })
 
         bar.addView(makeBtn("Preview 23:59") {
@@ -273,5 +331,6 @@ class MainActivity : Activity(), SensorEventListener {
         const val KEY_SHOW_SECONDS = "show_seconds"
         const val KEY_AUTO_DIM = "auto_dim"
         const val KEY_PALETTE = "palette_id"
+        private const val DIM_RAMP_INTERVAL_MS = 100L
     }
 }
