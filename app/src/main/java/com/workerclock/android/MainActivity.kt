@@ -28,6 +28,7 @@ import com.workerclock.core.ClockConfig
 import com.workerclock.core.ClockGranularity
 import com.workerclock.core.HourFormat
 import com.workerclock.core.ReminderCadence
+import com.workerclock.core.ReminderType
 import com.workerclock.render.Palette
 import com.workerclock.render.Palettes
 
@@ -103,8 +104,8 @@ class MainActivity : Activity(), SensorEventListener {
             updateConfig(buildConfig())
             palette = Palettes.ALL[paletteIndex]
             reminderCadence = this@MainActivity.reminderCadence
-            onReminderTriggered = {
-                if (chimeEnabled) ReminderChime.play(this@MainActivity)
+            onReminderTriggered = { type ->
+                if (chimeEnabled) ReminderChime.play(this@MainActivity, type)
             }
             setOnClickListener {
                 when {
@@ -415,6 +416,7 @@ class MainActivity : Activity(), SensorEventListener {
             chimeEnabled = !chimeEnabled
             savePreferences()
             refreshAllControlStyles()
+            if (chimeEnabled) ReminderChime.play(this, ReminderType.WATER)
         }
 
         row.addView(backBtn)

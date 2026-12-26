@@ -39,8 +39,8 @@ class ClockDreamService : DreamService() {
             )
             palette = Palettes.byId(paletteId)
             reminderCadence = cadence
-            onReminderTriggered = {
-                if (chimeEnabled) ReminderChime.play(this@ClockDreamService)
+            onReminderTriggered = { type ->
+                if (chimeEnabled) ReminderChime.play(this@ClockDreamService, type)
             }
         }
         clockView = view
